@@ -25,7 +25,7 @@ def test_manifest_meta_counts_match_arrays(manifest) -> None:
         len(manifest["invoices"]) + len(manifest["receipts"])
         + len(manifest["contracts"]) + len(manifest["statements"])
     )
-    assert meta["total"] == 60
+    assert meta["total"] == 63
 
 
 def test_manifest_files_are_unique(manifest) -> None:

@@ -17,8 +17,9 @@ The system is *hybrid by design*: questions about money (amounts, counts, dates,
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
 │  data/synthetic/generator.py                                             │
-│  - manifest.json   (single source of truth: 60 docs + structured rows)   │
-│  - gold_qa.json    (50 gold questions: values, files, sql_path)          │
+│  - manifest.json   (single source of truth: 63 docs + structured rows)   │
+│  - gold_qa.json (50 v1 regression questions) and                        │
+│    eval/gold_qa_v2.json (244 v2 benchmark questions)                     │
 │  - documents/      (generated PDFs + scanned PNGs, gitignored)           │
 └───────────────────────────────┬──────────────────────────────────────────┘
                                 ▼
@@ -54,7 +55,7 @@ The system is *hybrid by design*: questions about money (amounts, counts, dates,
 │   _receipts_in_month, _unpaid, _receipts_over,   ┌───────────────────────┴──────┐
 │   _vat_total, _supplier_total, _total_receipts)  │  SEMANTIC (src/rag/)         │
 │  └── deterministic SQL answer                    │  retriever: lease-keyword     │
-│       (46 of 50 gold questions)                  │   → full lease PDF, else      │
+│       (232 of 244 Eval v2 questions)           │   → full lease PDF, else      │
 │                                                  │   kNN k=8 over vec_chunks     │
 │                                                  │  build_context (4000-char cap)│
 │                                                  │  LLMServer.infer (Qwen2.5-    │
@@ -120,7 +121,8 @@ All child rows reference `documents(id) ON DELETE CASCADE` — deleting a docume
 | `src/rag/answers.py` | LLM answer generation | `generate_answer`, `clean_answer`; ≤3 sentences, ≤128 tokens |
 | `src/rag/__init__.py` | Semantic pipeline | `answer_semantic(store, q, max_chunks=8, max_chars=4000) → (files, text)` |
 | `src/llm/serve.py` | LLM server | `LLMServer.infer()`, lazy load, mmap, 300s idle unload; `get_server()` |
-| `eval/run_eval.py` | Gold-QA harness | scores values + files per question; exit 0 only on 50/50 |
+| `eval/run_eval.py` | Gold-QA + retrieval benchmark | scores router accuracy, answer accuracy, Recall@1/3/5/8, MRR@8; exit 0 only when all answer values and source files match |
+| `eval/build_gold_v2.py` | Deterministic Eval v2 gold builder | builds `eval/gold_qa_v2.json` from `data/synthetic/manifest.json`; `--check` verifies reproducibility |
 
 ## Design Decisions
 
@@ -128,7 +130,7 @@ All child rows reference `documents(id) ON DELETE CASCADE` — deleting a docume
 The knowledge base is one SQLite file: structured rows, chunk text, and float32 embeddings coexist; cosine kNN runs on the `vec_chunks` vec0 virtual table. No separate Chroma/FAISS store, no daemon to keep alive — ideal for an offline laptop demo, and the whole store is a single copyable artifact. `FinanceStore` is the seam: the same schema ports to Postgres/pgvector if scale ever demands it.
 
 ### Deterministic SQL first, LLM never for money
-Money answers must be exact. 46 of 50 gold questions are answered by SQL over structured rows — an LLM can hallucinate a total, SQL cannot. The LLM is used only for the 4 open questions (summaries, clause descriptions) where determinism isn't required.
+Money answers must be exact. 232 of the 244 Eval v2 questions are answered by SQL over structured rows — an LLM can hallucinate a total, SQL cannot. The LLM is reserved for the 8 open questions (summaries and clause descriptions) where determinism is not required.
 
 ### e5 passage/query prefixing
 multilingual-e5-small improves retrieval when passages are prefixed with `"passage: "` and queries with `"query: "`. The storage layer is prefix-agnostic — it stores plain vectors; only the embed callers apply prefixes.
@@ -150,9 +152,12 @@ A contract's clauses span its whole text; cosine similarity would return only th
 
 ## Evaluation Loop
 
-`eval/run_eval.py` loads `data/synthetic/gold_qa.json` (50 questions; fields: id, category, question, lang, gold_answer, gold_values `[{currency, value}]`, gold_source, gold_files, sql_path) and runs each through `QueryRouter`. A question passes when its **values** (currency + value, rounded 3dp, sorted) and **files** (set equality) both match gold. Any failure prints `FAIL <id> [route] <question>` with got-vs-gold; the exit code is 0 **only** on 50/50.
+`eval/run_eval.py` loads `eval/gold_qa_v2.json` by default and runs each case through `QueryRouter.match_sql_intent()`. Route accuracy compares the selected route with `expected_route`. Answer accuracy compares values (currency + numeric value, rounded 3 decimals and sorted) and source files (set equality). Every question is also passed through the production retriever to compute document-level Recall@1/3/5/8 and MRR@8. Any failure prints `FAIL <id> [expected <route>] [actual <route>] <question>` with got-vs-gold; the exit code is 0 only when all answer values and source files match gold.
 
 ```bash
-venv/bin/python -m src.ingest --force   # rebuild the store from the manifest
-venv/bin/python eval/run_eval.py        # PASS 50/50 FAIL_IDS=[] (exit 0)
+python -m src.ingest --force                    # rebuild the store from the manifest
+python eval/build_gold_v2.py --check           # verify the Eval v2 gold set
+python eval/run_eval.py --format both          # writes eval/results/results.md + results.json
 ```
+
+See `docs/EVAL_METHODOLOGY.md` for formulas and reproduction steps.

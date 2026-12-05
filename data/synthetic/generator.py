@@ -1,7 +1,7 @@
 """SME Brief — synthetic document corpus + gold QA generator.
 
 Persona: Aya Traoré, import/export textile trader in Dakar, Senegal.
-Produces 50 documents (40 clean PDFs + 10 scanned-style PNGs) in FR + EN,
+Produces 63 documents (53 clean PDFs + 10 scanned-style PNGs) in FR + EN,
 plus manifest.json (single source of truth) and gold_qa.json (50 gold
 questions across 5 categories, every answer derived from manifest).
 
@@ -182,6 +182,17 @@ INVOICES: list[dict] = [
     _inv("AF-2024-006", "2024-09-25", "Ashanti Fabrics", BUYER, "USD",
          [("Kente strips", 10, 185.00)],
          True, "2024-10-02", "Net 30 days", "en", scanned=True),
+    # ── Controlled near-miss suppliers: distinct legal entities, similar names ──
+    # Paid and outside Q1/Q3 so the original 50-question regression aggregates stay exact.
+    _inv("ATL-2024-0018", "2024-05-02", "Africa Textiles Limited", BUYER, "USD",
+         [("Denim rolls", 12, 175.00)],
+         True, "2024-05-16", "Net 30 days", "en"),
+    _inv("WHL-2024-0031", "2024-05-23", "Weave House Ghana Limited", BUYER, "USD",
+         [("Adinkra panels", 14, 88.00)],
+         True, "2024-06-02", "Net 30 days", "en"),
+    _inv("GCP-2024-0024", "2024-11-14", "Groupe Comptoir du Dakar", BUYER, "XOF",
+         [("Pagne tissé", 7, 40000)],
+         True, "2024-11-22", "Paiement à 60 jours", "fr"),
 ]
 
 RECEIPTS: list[dict] = [

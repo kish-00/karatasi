@@ -94,9 +94,10 @@ def main():
     print(f"Total models size: ~1.2 GB")
     print()
     print("Next steps:")
-    print("  venv/bin/python data/synthetic/generator.py   # regenerate corpus")
-    print("  venv/bin/python -m src.ingest --force          # build data/smebrief.db")
-    print("  venv/bin/python eval/run_eval.py               # expect PASS 50/50")
+    print("  python data/synthetic/generator.py   # regenerate corpus")
+    print("  python -m src.ingest --force          # build data/smebrief.db")
+    print("  python eval/build_gold_v2.py --check  # verify the Eval v2 gold set")
+    print("  python eval/run_eval.py --format both # router + retrieval benchmark")
     print("=" * 60)
 
 

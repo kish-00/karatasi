@@ -106,7 +106,9 @@ karatasi/
 │   │   └── documents/       # Generated PDFs + scanned PNGs
 │   └── smebrief.db         # SQLite store, built by ingest
 ├── eval/
-│   └── run_eval.py         # Gold QA harness with routing and retrieval metrics
+│   ├── build_gold_v2.py   # Deterministic Eval v2 gold builder
+│   ├── gold_qa_v2.json   # 244-case evaluation benchmark
+│   └── run_eval.py         # Router, answer, and retrieval metrics
 ├── src/
 │   ├── embeddings.py      # multilingual-e5-small helpers
 │   ├── ingest/            # Corpus → store (extract, chunk, embed)

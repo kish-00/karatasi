@@ -2,9 +2,8 @@
 
 Rule-based intent detection over the closed gold-QA domain
 (numeric extraction, temporal, aggregation, contract, multilingual).
-46 of 50 gold questions are deterministic SQL; the remaining 4
-(summarize/conditions de paiement) fall back to vector search over
-chunk embeddings.
+Deterministic SQL handlers cover extractable financial facts; ambiguous
+or open-ended questions fall back to vector search over chunk embeddings.
 
 Every route returns an Answer with the same shape the eval harness
 scores against gold: values, files, text, route.
@@ -15,6 +14,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field
+from typing import Any
 
 from src.rag import answer_semantic
 from src.storage.store import FinanceStore
@@ -48,15 +48,27 @@ class Answer:
 
 # ── Entity extraction ──────────────────────────────────────────────
 
-SUPPLIERS: dict[str, str] = {
-    "africatextiles": "AfricaTextiles Ltd",
-    "groupe comptoir": "Groupe Comptoir de Dakar",
-    "comptoir": "Groupe Comptoir de Dakar",
-    "senexport": "SENEXPORT SA",
-    "indofab": "IndoFab Textiles",
-    "weavehouse": "WeaveHouse Ghana Ltd",
-    "cotonou": "Cotonou Fabrics SARL",
-}
+SUPPLIER_ALIASES: tuple[tuple[str, str], ...] = (
+    ("groupe comptoir de dakar", "Groupe Comptoir de Dakar"),
+    ("groupe comptoir du dakar", "Groupe Comptoir du Dakar"),
+    ("groupe comptoir", "Groupe Comptoir de Dakar"),
+    ("africa textiles limited", "Africa Textiles Limited"),
+    ("africatextiles ltd", "AfricaTextiles Ltd"),
+    ("africatextiles", "AfricaTextiles Ltd"),
+    ("weave house ghana limited", "Weave House Ghana Limited"),
+    ("weavehouse ghana ltd", "WeaveHouse Ghana Ltd"),
+    ("weavehouse ghana", "WeaveHouse Ghana Ltd"),
+    ("weavehouse", "WeaveHouse Ghana Ltd"),
+    ("senexport sa", "SENEXPORT SA"),
+    ("senexport", "SENEXPORT SA"),
+    ("indofab textiles", "IndoFab Textiles"),
+    ("indofab", "IndoFab Textiles"),
+    ("cotonou fabrics sarl", "Cotonou Fabrics SARL"),
+    ("cotonou fabrics", "Cotonou Fabrics SARL"),
+    ("cotonou", "Cotonou Fabrics SARL"),
+    ("tissus du plateau sarl", "Tissus du Plateau SARL"),
+    ("tissus du plateau", "Tissus du Plateau SARL"),
+)
 
 MONTHS: dict[str, int] = {
     "january": 1, "janvier": 1,
@@ -75,6 +87,13 @@ MONTHS: dict[str, int] = {
 
 CODE_RE = re.compile(r"\b([A-Z]{2,3}-\d{4}-\d{3,4})\b", re.IGNORECASE)
 
+SUMMARY_RE = re.compile(r"\b(summarize|summary|résumez|resumé|resumez|explain|expliquez|expliquez-moi|overview|describe)\b")
+
+AMOUNT_CUE_RE = re.compile(
+    r"\b(how much|amount|total|montant|combien|prix|coût|cout)\b"
+    r"|\bwhat was (?:the )?(?:invoice|facture|receipt|reçu)\b"
+)
+
 _MONTH_END = {1: 31, 2: 29, 3: 31, 4: 30, 5: 31, 6: 30, 7: 31, 8: 31, 9: 30, 10: 31, 11: 30, 12: 31}
 
 
@@ -84,8 +103,8 @@ def _month_end(month: int) -> str:
 
 def extract_supplier(q: str) -> str | None:
     ql = q.lower()
-    for key, canonical in SUPPLIERS.items():
-        if key in ql:
+    for alias, canonical in SUPPLIER_ALIASES:
+        if re.search(rf"(?<!\w){re.escape(alias)}(?!\w)", ql):
             return canonical
     return None
 
@@ -102,17 +121,23 @@ def extract_period(q: str) -> tuple[str, str] | None:
 
     if re.search(r"premier trimestre|first quarter", ql):
         return ("2024-01-01", "2024-03-31")
-    if re.search(r"second trimestre|second quarter", ql):
+    if re.search(r"second trimestre|second quarter|deuxième trimestre|deuxieme trimestre", ql):
         return ("2024-04-01", "2024-06-30")
-    if re.search(r"troisième trimestre|third quarter", ql):
+    if re.search(r"troisième trimestre|troisieme trimestre|third quarter", ql):
         return ("2024-07-01", "2024-09-30")
+    if re.search(r"quatrième trimestre|quatrieme trimestre|fourth quarter", ql):
+        return ("2024-10-01", "2024-12-31")
 
-    months = [m for m in MONTHS if m in ql]
+    months = sorted(
+        (ql.find(m), MONTHS[m]) for m in MONTHS
+        if re.search(rf"(?<!\w){re.escape(m)}(?!\w)", ql)
+    )
     if len(months) >= 2:
-        m1, m2 = (MONTHS[months[0]], MONTHS[months[1]])
+        m1 = months[0][1]
+        m2 = months[-1][1]
         return (f"{year}-{m1:02d}-01", f"{year}-{_month_end(m2)}")
     if len(months) == 1:
-        m = MONTHS[months[0]]
+        m = months[0][1]
         return (f"{year}-{m:02d}-01", f"{year}-{_month_end(m)}")
     if re.search(r"\b2024\b", ql):
         return ("2024-01-01", "2024-12-31")
@@ -125,10 +150,9 @@ class QueryRouter:
     def __init__(self, store: FinanceStore) -> None:
         self.store = store
 
-    def answer(self, question: str) -> Answer:
-        """Route a question to the matching intent handler."""
-        q = question.lower()
-        handlers = [
+    def sql_handlers(self) -> tuple[Any, ...]:
+        """Ordered deterministic SQL intent handlers."""
+        return (
             self._contract_clause,        # rent / penalty / term / deposit / credit / interest
             self._statement_closing,      # solde / closing balance / relevé
             self._by_code,                # invoice / receipt number
@@ -139,14 +163,23 @@ class QueryRouter:
             self._unpaid,                 # unpaid invoices (list / count / total)
             self._receipts_over,          # receipts over threshold (count / sum / list)
             self._vat_total,              # TVA / VAT in a period
-            self._supplier_total,         # total spend with supplier in a year
+            self._supplier_total,         # total spend with supplier over an explicit period
             self._total_receipts,         # total of all receipts
-        ]
-        for handler in handlers:
+        )
+
+    def match_sql_intent(self, question: str) -> Answer | None:
+        """Return the deterministic SQL answer, or None when the question must fall back."""
+        q = question.lower()
+        for handler in self.sql_handlers():
             ans = handler(q)
             if ans:
                 return ans
-        return self._semantic(q)
+        return None
+
+    def answer(self, question: str) -> Answer:
+        """Route a question to the matching intent handler."""
+        ans = self.match_sql_intent(question)
+        return ans if ans else self._semantic(question.lower())
 
     # ── Intent handlers (ordered) ──────────────────────────────────
 
@@ -189,7 +222,7 @@ class QueryRouter:
             if days is not None:
                 return Answer([{"currency": "days", "value": days}], [doc],
                               f"Net {days} days from the date of each invoice", "sql")
-        if re.search(r"months|term|durée", q) and not re.search(r"deposit|dépôt", q):
+        if re.search(r"months|term|durée|dure", q) and not re.search(r"deposit|dépôt", q):
             v = clauses.get("term_months")
             if v is None:
                 return None
@@ -238,10 +271,12 @@ class QueryRouter:
                       f"{fmt_amount(closing, cur)} {cur}", "sql")
 
     def _by_code(self, q: str) -> Answer | None:
-        m = CODE_RE.search(q)
-        if not m:
+        codes = [c.upper() for c in CODE_RE.findall(q)]
+        if not codes or len(set(codes)) != 1:
             return None
-        code = m.group(1).upper()
+        if not AMOUNT_CUE_RE.search(q):
+            return None
+        code = codes[0]
         if code.startswith("RCP"):
             rows = self.store.run_sql(
                 "SELECT r.amount, r.currency, d.file FROM receipts r "
@@ -310,6 +345,8 @@ class QueryRouter:
     def _issued_list(self, q: str) -> Answer | None:
         if not re.search(r"issued|émises|émis|invoice", q) or re.search(r"total", q):
             return None
+        if SUMMARY_RE.search(q):
+            return None
         supplier = extract_supplier(q)
         period = extract_period(q)
         if period is None:
@@ -354,6 +391,8 @@ class QueryRouter:
 
     def _unpaid(self, q: str) -> Answer | None:
         if not re.search(r"unpaid|impayé|impayée|impayées|impayés", q):
+            return None
+        if SUMMARY_RE.search(q):
             return None
         supplier = extract_supplier(q)
         sql = ("SELECT i.currency, i.total, i.number, d.file FROM invoices i "
@@ -436,12 +475,13 @@ class QueryRouter:
         supplier = extract_supplier(q)
         if supplier is None:
             return None
+        start, end = extract_period(q) or ("2024-01-01", "2024-12-31")
         rows = self.store.run_sql(
             "SELECT i.currency, SUM(i.total) AS total, GROUP_CONCAT(d.file) AS files "
             "FROM invoices i JOIN documents d ON i.doc_id = d.id "
-            "WHERE i.supplier = ? AND i.date BETWEEN '2024-01-01' AND '2024-12-31' "
+            "WHERE i.supplier = ? AND i.date BETWEEN ? AND ? "
             "GROUP BY i.currency",
-            (supplier,),
+            (supplier, start, end),
         )
         if not rows:
             return None
@@ -485,10 +525,12 @@ class QueryRouter:
             return f"Q{quarter.group(1)} {year}"
         if re.search(r"premier trimestre|first quarter", ql):
             return f"Q1 {year}"
-        if re.search(r"second trimestre|second quarter", ql):
+        if re.search(r"second trimestre|second quarter|deuxième trimestre|deuxieme trimestre", ql):
             return f"Q2 {year}"
-        if re.search(r"troisième trimestre|third quarter", ql):
+        if re.search(r"troisième trimestre|troisieme trimestre|third quarter", ql):
             return f"Q3 {year}"
+        if re.search(r"quatrième trimestre|quatrieme trimestre|fourth quarter", ql):
+            return f"Q4 {year}"
         return f"Q1 {year}"
 
     def _files_in_range(self, start: str, end: str, lang: str | None = None) -> list[str]:
