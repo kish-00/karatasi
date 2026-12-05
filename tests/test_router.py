@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import json
+
 import pytest
 
+from src.retrieval import router as router_module
 from tests.conftest import REAL_DB
-from src.retrieval.router import QueryRouter
+from src.retrieval.router import CODE_RE, QueryRouter, extract_period, extract_supplier
 from src.storage.store import FinanceStore
 
 
@@ -101,3 +104,156 @@ def test_formatting_helpers() -> None:
     assert fmt_usd(8120.0) == "8,120.00"
     assert fmt_amount(8120.0, "USD") == "8,120.00"
     assert fmt_amount(1250000, "XOF") == "1 250 000"
+
+
+class FakeStore:
+    def __init__(self, responses: dict[str, list[dict]]) -> None:
+        self.responses = responses
+        self.calls: list[tuple[str, tuple]] = []
+
+    def run_sql(self, sql: str, params: tuple = ()) -> list[dict]:
+        self.calls.append((sql, tuple(params)))
+        for needle, rows in self.responses.items():
+            if needle in sql:
+                return rows
+        return []
+
+
+class NeverStore:
+    def run_sql(self, sql: str, params: tuple = ()) -> list[dict]:
+        raise AssertionError(f"semantic-only question reached SQL: {sql}")
+
+
+def test_match_sql_intent_extracts_invoice_amount() -> None:
+    store = FakeStore(
+        {"WHERE i.number = ?": [{"total": 8120.0, "currency": "USD", "file": "invoice_AT-2024-0007.pdf"}]}
+    )
+    router = QueryRouter(store)
+
+    ans = router.match_sql_intent("How much was invoice AT-2024-0007?")
+
+    assert ans is not None
+    assert ans.route == "sql"
+    assert _normalize(ans.values) == [("USD", 8120.0)]
+    assert ans.files == ["invoice_AT-2024-0007.pdf"]
+
+
+def test_match_sql_intent_scopes_supplier_totals_to_date_range() -> None:
+    store = FakeStore(
+        {
+            "WHERE i.supplier = ? AND i.date BETWEEN ? AND ?": [
+                {"currency": "USD", "total": 31900.0, "files": "invoice_a.pdf,invoice_b.pdf"}
+            ]
+        }
+    )
+    router = QueryRouter(store)
+
+    ans = router.match_sql_intent("What was the total spend with AfricaTextiles Ltd in Q1 2024?")
+
+    assert ans is not None
+    assert ans.route == "sql"
+    assert _normalize(ans.values) == [("USD", 31900.0)]
+    assert ans.files == ["invoice_a.pdf", "invoice_b.pdf"]
+    assert store.calls[0][1][1:] == ("2024-01-01", "2024-03-31")
+
+
+def test_match_sql_intent_answers_unpaid_count() -> None:
+    store = FakeStore(
+        {
+            "WHERE i.paid = 0": [
+                {"currency": "XOF", "total": 1000.0, "number": "CF-2024-017", "file": "facture_CF-2024-017.pdf"},
+                {"currency": "USD", "total": 2000.0, "number": "IF-2024-029", "file": "invoice_IF-2024-029.pdf"},
+            ]
+        }
+    )
+    router = QueryRouter(store)
+
+    ans = router.match_sql_intent("How many invoices are unpaid?")
+
+    assert ans is not None
+    assert ans.route == "sql"
+    assert _normalize(ans.values) == [("count", 2.0)]
+
+
+def test_match_sql_intent_lists_issued_invoices() -> None:
+    store = FakeStore(
+        {
+            "WHERE i.date BETWEEN ? AND ?": [
+                {"number": "AT-2024-0007", "file": "invoice_AT-2024-0007.pdf"},
+                {"number": "AT-2024-0012", "file": "invoice_AT-2024-0012.pdf"},
+            ]
+        }
+    )
+    router = QueryRouter(store)
+
+    ans = router.match_sql_intent("Which invoices were issued in Q1 2024?")
+
+    assert ans is not None
+    assert ans.route == "sql"
+    assert ans.files == ["invoice_AT-2024-0007.pdf", "invoice_AT-2024-0012.pdf"]
+
+
+def test_match_sql_intent_extracts_lease_terms() -> None:
+    store = FakeStore(
+        {
+            "SELECT c.clauses FROM contracts c": [
+                {"clauses": json.dumps({"term_months": 36, "monthly_rent_fcfa": 850000})}
+            ]
+        }
+    )
+    router = QueryRouter(store)
+
+    ans = router.match_sql_intent("Quel est le loyer mensuel du bail de l'entrepôt ?")
+
+    assert ans is not None
+    assert ans.route == "sql"
+    assert _normalize(ans.values) == [("XOF", 850000.0)]
+
+
+def test_supplier_extraction_separates_near_miss_names() -> None:
+    assert extract_supplier("we paid AfricaTextiles Ltd") == "AfricaTextiles Ltd"
+    assert extract_supplier("we paid Africa Textiles Limited") == "Africa Textiles Limited"
+    assert extract_supplier("we paid Groupe Comptoir de Dakar") == "Groupe Comptoir de Dakar"
+    assert extract_supplier("we paid Groupe Comptoir du Dakar") == "Groupe Comptoir du Dakar"
+    assert extract_supplier("we paid WeaveHouse Ghana Ltd") == "WeaveHouse Ghana Ltd"
+    assert extract_supplier("we paid Weave House Ghana Limited") == "Weave House Ghana Limited"
+
+
+def test_extract_period_handles_french_month_order_and_fourth_quarter() -> None:
+    assert extract_period("between March and June 2024") == ("2024-03-01", "2024-06-30")
+    assert extract_period("entre mars et juin 2024") == ("2024-03-01", "2024-06-30")
+    assert extract_period("au quatrième trimestre 2024") == ("2024-10-01", "2024-12-31")
+    assert extract_period("What is the payment status of invoice AT-2024-0007?") is None
+
+
+AMBIGUOUS_QUESTIONS = [
+    "What is the payment status of invoice AT-2024-0007?",
+    "Compare invoice AT-2024-0007 with receipt RCP-2024-015.",
+    "Summarize which invoices are unpaid.",
+    "Explain the invoices issued in Q1 2024.",
+    "Describe the payment terms in the warehouse lease.",
+    "How much did we pay AfricaTextiles?",
+    "What do you know about AfricaTextiles?",
+]
+
+
+@pytest.mark.parametrize("question", AMBIGUOUS_QUESTIONS)
+def test_ambiguous_questions_do_not_extract_sql_intent(question: str) -> None:
+    router = QueryRouter(NeverStore())
+    assert router.match_sql_intent(question) is None
+
+
+@pytest.mark.parametrize("question", AMBIGUOUS_QUESTIONS)
+def test_ambiguous_questions_fall_back_to_semantic(question: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        router_module,
+        "answer_semantic",
+        lambda store, q, **kwargs: (["semantic_source.pdf"], "semantic answer"),
+    )
+    router = QueryRouter(NeverStore())
+
+    ans = router.answer(question)
+
+    assert ans.route == "semantic"
+    assert ans.files == ["semantic_source.pdf"]
+    assert ans.text == "semantic answer"

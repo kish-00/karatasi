@@ -112,6 +112,7 @@ def extract_supplier(q: str) -> str | None:
 def extract_period(q: str) -> tuple[str, str] | None:
     """Return (start, end) ISO dates for a quarter / month / year range."""
     ql = q.lower()
+    year_query = CODE_RE.sub(" ", ql)
     year = "2024"
 
     quarter = re.search(r"\bq([1-4])\b", ql)
@@ -139,7 +140,7 @@ def extract_period(q: str) -> tuple[str, str] | None:
     if len(months) == 1:
         m = months[0][1]
         return (f"{year}-{m:02d}-01", f"{year}-{_month_end(m)}")
-    if re.search(r"\b2024\b", ql):
+    if re.search(r"\b2024\b", year_query):
         return ("2024-01-01", "2024-12-31")
     return None
 
@@ -198,7 +199,7 @@ class QueryRouter:
         if doc is None:
             return None
         # Summarize-style questions are semantic (no single clause value).
-        if re.search(r"summarize|résumez", q):
+        if SUMMARY_RE.search(q):
             return None
         rows = self.store.run_sql(
             "SELECT c.clauses FROM contracts c "
