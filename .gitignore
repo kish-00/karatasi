@@ -21,6 +21,9 @@ uploads/
 # Streamlit cache
 .streamlit/
 
+# Generated eval reports
+eval/results/
+
 # IDE
 .vscode/
 .idea/

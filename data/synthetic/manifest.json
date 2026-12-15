@@ -2,11 +2,11 @@
   "meta": {
     "seed": 42,
     "counts": {
-      "invoices": 34,
+      "invoices": 37,
       "receipts": 14,
       "contracts": 6,
       "statements": 6,
-      "total": 60
+      "total": 63
     }
   },
   "invoices": [
@@ -231,6 +231,30 @@
       "lang": "en",
       "scanned": false,
       "file": "invoice_AT-2024-0060.pdf"
+    },
+    {
+      "code": "ATL-2024-0018",
+      "date": "2024-05-02",
+      "supplier": "Africa Textiles Limited",
+      "buyer": "Aya Traoré (Import/Export)",
+      "currency": "USD",
+      "items": [
+        [
+          "Denim rolls",
+          12,
+          175.0
+        ]
+      ],
+      "amount": 2100.0,
+      "vat": 336.0,
+      "vat_rate": 16.0,
+      "total": 2436.0,
+      "paid": true,
+      "paid_date": "2024-05-16",
+      "terms": "Net 30 days",
+      "lang": "en",
+      "scanned": false,
+      "file": "invoice_ATL-2024-0018.pdf"
     },
     {
       "code": "CF-2024-002",
@@ -535,6 +559,30 @@
       "lang": "fr",
       "scanned": false,
       "file": "facture_GCD-2024-046.pdf"
+    },
+    {
+      "code": "GCP-2024-0024",
+      "date": "2024-11-14",
+      "supplier": "Groupe Comptoir du Dakar",
+      "buyer": "Aya Traoré (Import/Export)",
+      "currency": "XOF",
+      "items": [
+        [
+          "Pagne tissé",
+          7,
+          40000
+        ]
+      ],
+      "amount": 280000,
+      "vat": 50400.0,
+      "vat_rate": 18.0,
+      "total": 330400.0,
+      "paid": true,
+      "paid_date": "2024-11-22",
+      "terms": "Paiement à 60 jours",
+      "lang": "fr",
+      "scanned": false,
+      "file": "facture_GCP-2024-0024.pdf"
     },
     {
       "code": "IF-2024-005",
@@ -940,6 +988,30 @@
       "lang": "en",
       "scanned": false,
       "file": "invoice_WH-2024-022.pdf"
+    },
+    {
+      "code": "WHL-2024-0031",
+      "date": "2024-05-23",
+      "supplier": "Weave House Ghana Limited",
+      "buyer": "Aya Traoré (Import/Export)",
+      "currency": "USD",
+      "items": [
+        [
+          "Adinkra panels",
+          14,
+          88.0
+        ]
+      ],
+      "amount": 1232.0,
+      "vat": 197.12,
+      "vat_rate": 16.0,
+      "total": 1429.12,
+      "paid": true,
+      "paid_date": "2024-06-02",
+      "terms": "Net 30 days",
+      "lang": "en",
+      "scanned": false,
+      "file": "invoice_WHL-2024-0031.pdf"
     }
   ],
   "receipts": [
@@ -1472,16 +1544,19 @@
     ],
     "total_receipts_2024": 1363000,
     "total_2024_spend_by_supplier": {
+      "Africa Textiles Limited": 2436.0,
       "AfricaTextiles Ltd": 60204.0,
       "Ashanti Fabrics": 2146.0,
       "Atelier Cousu-Main": 672600.0,
       "Cotonou Fabrics SARL": 1994200.0,
       "Groupe Comptoir de Dakar": 7625750.0,
+      "Groupe Comptoir du Dakar": 330400.0,
       "IndoFab Textiles": 18542.6,
       "Lagos Textile Mart": 2679.6,
       "SENEXPORT SA": 3776000.0,
       "Tissus du Plateau SARL": 1044300.0,
       "TransExpress Sénégal": 1003000.0,
+      "Weave House Ghana Limited": 1429.12,
       "WeaveHouse Ghana Ltd": 12487.4
     },
     "total_2024_senexport": 3776000.0,
