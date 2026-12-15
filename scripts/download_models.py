@@ -10,9 +10,10 @@ The embedding model is saved as models/multilingual-e5-small (the plain
 name, matching src/embeddings.py's MODEL_DIR — not the HF hub "--" form).
 
 Usage:
-    python scripts/download_models.py
+    python scripts/download_models.py [--embeddings-only]
 """
 
+import argparse
 import os
 import sys
 from pathlib import Path
@@ -54,7 +55,15 @@ def download_gguf(url: str, dest: Path) -> None:
     print(f"     Size: {dest.stat().st_size / 1e9:.2f} GB")
 
 
-def main():
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Download SME Brief runtime models.")
+    parser.add_argument(
+        "--embeddings-only",
+        action="store_true",
+        help="Download only multilingual-e5-small (skip the answer LLM).",
+    )
+    args = parser.parse_args()
+
     MODELS_DIR.mkdir(exist_ok=True)
 
     print("=" * 60)
@@ -63,15 +72,16 @@ def main():
     print(f"Models directory: {MODELS_DIR}")
     print()
 
-    # Using HuggingFace hub for GGUF models
-    print("[1/2] Answer LLM (Qwen2.5-1.5B-Instruct Q4_K_M)")
-    llm_url = (
-        "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/"
-        "qwen2.5-1.5b-instruct-q4_k_m.gguf"
-    )
-    llm_dest = MODELS_DIR / "qwen2.5-1.5b-instruct-q4_k_m.gguf"
-    download_gguf(llm_url, llm_dest)
-    print()
+    if not args.embeddings_only:
+        # Using HuggingFace hub for GGUF models
+        print("[1/2] Answer LLM (Qwen2.5-1.5B-Instruct Q4_K_M)")
+        llm_url = (
+            "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/"
+            "qwen2.5-1.5b-instruct-q4_k_m.gguf"
+        )
+        llm_dest = MODELS_DIR / "qwen2.5-1.5b-instruct-q4_k_m.gguf"
+        download_gguf(llm_url, llm_dest)
+        print()
 
     print("[2/2] Embeddings (multilingual-e5-small)")
     e5_dest = MODELS_DIR / "multilingual-e5-small"

@@ -14,7 +14,17 @@ jobs:
         with:
           python-version: '3.11'
           cache: pip
+      - name: Install Tesseract OCR
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends tesseract-ocr
       - run: pip install -r requirements.txt
+      - name: Download embedding model
+        run: python scripts/download_models.py --embeddings-only
+      - name: Generate synthetic corpus
+        run: python data/synthetic/generator.py
+      - name: Build knowledge base
+        run: python -m src.ingest --force
       - run: python -m pytest tests/ -q
       - name: Run eval v2 (recall@k / MRR)
         run: python eval/run_eval.py
