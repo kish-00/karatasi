@@ -117,13 +117,15 @@ karatasi/
 │   ├── retrieval/         # QueryRouter: SQL intents + semantic fallback
 │   ├── storage/           # SQLite schema + FinanceStore
 │   └── ui/                # Streamlit ask-a-question chat
-├── archive/               # Legacy Karatasi-era OCR code
 ├── tests/                 # Generator, ingest, router, eval, and UI tests
 ├── models/                # Downloaded models (gitignored)
 ├── samples/               # Sample documents
 ├── requirements.txt
+├── pyproject.toml         # Packaging metadata (deps mirror requirements.txt)
 └── README.md
 ```
+
+The legacy OCR module now lives on the `archive/legacy-ocr` branch.
 
 ## Tests
 

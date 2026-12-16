@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "karatasi"
+version = "0.2.0"
+description = "Offline-first RAG for African SMEs — invoice/receipt/contract retrieval with SQL-intent + semantic fallback"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+dependencies = [
+    "Pillow>=10.3.0",
+    "numpy>=1.26.0",
+    "pytesseract>=0.3.10",
+    "sentence-transformers>=2.7.0",
+    "torch>=2.2.0",
+    "sqlite-vec>=0.1.6",
+    "llama-cpp-python>=0.2.0",
+    "streamlit>=1.35.0",
+    "python-multipart>=0.0.9",
+    "PyMuPDF>=1.24.0",
+    "pydantic>=2.7.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0.0"]
+
+[tool.setuptools]
+py-modules = ["embeddings"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
