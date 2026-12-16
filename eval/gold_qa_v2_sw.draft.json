@@ -1,0 +1,214 @@
+[
+  {
+    "id": "v2_sw_01",
+    "category": "numeric_extraction",
+    "question": "Invoice AT-2024-0007 ilikuwa na kiasi gani?",
+    "question_lang": "sw",
+    "answer_doc_lang": "en",
+    "expected_route": "sql",
+    "gold_answer": "8,120.00 USD",
+    "gold_values": [
+      {
+        "currency": "USD",
+        "value": 8120.0
+      }
+    ],
+    "gold_source": "invoice_AT-2024-0007.pdf",
+    "gold_files": [
+      "invoice_AT-2024-0007.pdf"
+    ],
+    "tags": [
+      "swahili",
+      "cross_language"
+    ]
+  },
+  {
+    "id": "v2_sw_02",
+    "category": "numeric_extraction",
+    "question": "Jumla ya faktura GCD-2024-014 ni kiasi gani?",
+    "question_lang": "sw",
+    "answer_doc_lang": "fr",
+    "expected_route": "sql",
+    "gold_answer": "1 239 000 FCFA",
+    "gold_values": [
+      {
+        "currency": "XOF",
+        "value": 1239000.0
+      }
+    ],
+    "gold_source": "facture_GCD-2024-014.pdf",
+    "gold_files": [
+      "facture_GCD-2024-014.pdf"
+    ],
+    "tags": [
+      "swahili",
+      "cross_language"
+    ]
+  },
+  {
+    "id": "v2_sw_03",
+    "category": "temporal",
+    "question": "Tulilipa AfricaTextiles Ltd kiasi gani kati ya Januari na Machi 2024?",
+    "question_lang": "sw",
+    "answer_doc_lang": "en",
+    "expected_route": "sql",
+    "gold_answer": "31,900.00 USD (invoices invoice_AT-2024-0007, invoice_AT-2024-0012, invoice_AT-2024-0019)",
+    "gold_values": [
+      {
+        "currency": "USD",
+        "value": 31900.0
+      }
+    ],
+    "gold_source": "invoice_AT-2024-0007.pdf",
+    "gold_files": [
+      "invoice_AT-2024-0007.pdf",
+      "invoice_AT-2024-0012.pdf",
+      "invoice_AT-2024-0019.pdf"
+    ],
+    "tags": [
+      "swahili",
+      "cross_language",
+      "date_range"
+    ]
+  },
+  {
+    "id": "v2_sw_04",
+    "category": "aggregation",
+    "question": "VAT iliyolipwa kwa jumla katika robo ya kwanza ya 2024 ni kiasi gani?",
+    "question_lang": "sw",
+    "answer_doc_lang": "fr",
+    "expected_route": "sql",
+    "gold_answer": "836 100 FCFA",
+    "gold_values": [
+      {
+        "currency": "XOF",
+        "value": 836100.0
+      }
+    ],
+    "gold_source": "facture_CF-2024-002.pdf",
+    "gold_files": [
+      "facture_CF-2024-002.pdf",
+      "facture_CF-2024-009.pdf",
+      "facture_GCD-2024-001.pdf",
+      "facture_GCD-2024-008.pdf",
+      "facture_GCD-2024-014.pdf",
+      "facture_SX-2024-003.pdf",
+      "facture_SX-2024-011.pdf"
+    ],
+    "tags": [
+      "swahili",
+      "cross_language",
+      "date_range"
+    ]
+  },
+  {
+    "id": "v2_sw_05",
+    "category": "contract",
+    "question": "Kodi ya mwezi katika mkataba wa kukodisha ghala ni kiasi gani?",
+    "question_lang": "sw",
+    "answer_doc_lang": "fr",
+    "expected_route": "sql",
+    "gold_answer": "850 000 FCFA per month",
+    "gold_values": [
+      {
+        "currency": "XOF",
+        "value": 850000
+      }
+    ],
+    "gold_source": "contrat_bail_entrepot.pdf",
+    "gold_files": [
+      "contrat_bail_entrepot.pdf"
+    ],
+    "tags": [
+      "swahili",
+      "cross_language"
+    ]
+  },
+  {
+    "id": "v2_sw_06",
+    "category": "multilingual",
+    "question": "Ni faktura zipi bado hazijalipwa?",
+    "question_lang": "sw",
+    "answer_doc_lang": "mixed",
+    "expected_route": "sql",
+    "gold_answer": "invoice_AT-2024-0060, facture_CF-2024-017, facture_CF-2024-024, facture_GCD-2024-030, facture_GCD-2024-046, invoice_IF-2024-029, facture_SX-2024-026, facture_SX-2024-035",
+    "gold_values": [],
+    "gold_source": "invoice_AT-2024-0060.pdf",
+    "gold_files": [
+      "facture_CF-2024-017.pdf",
+      "facture_CF-2024-024.pdf",
+      "facture_GCD-2024-030.pdf",
+      "facture_GCD-2024-046.pdf",
+      "facture_SX-2024-026.pdf",
+      "facture_SX-2024-035.pdf",
+      "invoice_AT-2024-0060.pdf",
+      "invoice_IF-2024-029.pdf"
+    ],
+    "tags": [
+      "swahili",
+      "cross_language"
+    ]
+  },
+  {
+    "id": "v2_sw_07",
+    "category": "near_miss",
+    "question": "Kiasi kilichoonyeshwa kwenye faktura ATL-2024-0018 ni kiasi gani?",
+    "question_lang": "sw",
+    "answer_doc_lang": "en",
+    "expected_route": "sql",
+    "gold_answer": "2,436.00 USD",
+    "gold_values": [
+      {
+        "currency": "USD",
+        "value": 2436.0
+      }
+    ],
+    "gold_source": "invoice_ATL-2024-0018.pdf",
+    "gold_files": [
+      "invoice_ATL-2024-0018.pdf"
+    ],
+    "tags": [
+      "swahili",
+      "cross_language",
+      "near_miss"
+    ]
+  },
+  {
+    "id": "v2_sw_08",
+    "category": "contract",
+    "question": "Fupisha masharti ya malipo katika mkataba wa kukodisha ghala.",
+    "question_lang": "sw",
+    "answer_doc_lang": "fr",
+    "expected_route": "semantic",
+    "gold_answer": "Rent of 850 000 FCFA per month, payable by the 5th of each month; a 5% per month penalty applies to late payments; a 2-month deposit is required.",
+    "gold_values": [],
+    "gold_source": "contrat_bail_entrepot.pdf",
+    "gold_files": [
+      "contrat_bail_entrepot.pdf"
+    ],
+    "tags": [
+      "swahili",
+      "cross_language",
+      "semantic"
+    ]
+  },
+  {
+    "id": "v2_sw_09",
+    "category": "contract",
+    "question": "Masharti ya malipo ya mkataba wa kukodisha ghala ni yapi?",
+    "question_lang": "sw",
+    "answer_doc_lang": "fr",
+    "expected_route": "semantic",
+    "gold_answer": "Loyer de 850 000 FCFA par mois payable le 5 de chaque mois, pénalité de retard de 5% par mois, dépôt de garantie de 2 mois.",
+    "gold_values": [],
+    "gold_source": "contrat_bail_entrepot.pdf",
+    "gold_files": [
+      "contrat_bail_entrepot.pdf"
+    ],
+    "tags": [
+      "swahili",
+      "cross_language",
+      "semantic"
+    ]
+  }
+]
