@@ -207,6 +207,13 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def _display_path(path: Path) -> str:
+    try:
+        return str(path.relative_to(ROOT))
+    except ValueError:
+        return str(path)
+
+
 def build_report(results: list[dict], passed: int, gold_path: Path, db_path: Path, k_values: tuple[int, ...], total: int) -> dict:
     gold_path = Path(gold_path).resolve()
     db_path = Path(db_path).resolve()
@@ -214,9 +221,9 @@ def build_report(results: list[dict], passed: int, gold_path: Path, db_path: Pat
     return {
         "metadata": {
             "generated_at": datetime.now(timezone.utc).isoformat(),
-            "dataset": str(gold_path.relative_to(ROOT)),
+            "dataset": _display_path(gold_path),
             "dataset_sha256": _sha256(gold_path),
-            "database": str(db_path.relative_to(ROOT)),
+            "database": _display_path(db_path),
             "database_sha256": _sha256(db_path),
             "k_values": list(k_values),
             "total_cases": total,

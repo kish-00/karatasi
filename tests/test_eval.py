@@ -166,3 +166,15 @@ def test_report_formats_expose_summary_and_cases() -> None:
     assert "Dataset SHA-256:" in markdown
     assert "| Router accuracy | 100.00% (1/1) |" in markdown
     assert "| sample_01 |" in markdown
+
+
+def test_report_accepts_external_gold_and_database_paths(tmp_path) -> None:
+    gold_path = tmp_path / "gold.json"
+    db_path = tmp_path / "custom.db"
+    gold_path.write_text("[]", encoding="utf-8")
+    db_path.write_bytes(b"db")
+
+    report = build_report([], 0, gold_path, db_path, (1, 3, 5, 8), 0)
+
+    assert report["metadata"]["dataset"] == str(gold_path)
+    assert report["metadata"]["database"] == str(db_path)
